@@ -29,12 +29,12 @@ import java.util.TreeMap;
 
 class StripesCountStepTest {
 
-    private static Path repoRoot() {
+    static Path repoRoot() {
         return Paths.get(System.getProperty("repo.root", "..")).toAbsolutePath().normalize();
     }
 
     /** The slow, simple way: build the expected stripes in plain Java, no Hadoop. */
-    private static Map<String, StripeWritable> expectedStripes(Path input) throws IOException {
+    static Map<String, StripeWritable> expectedStripes(Path input) throws IOException {
         CorpusFilter filter = CorpusFilter.forTrigrams(StopWords.loadDefault());
         Map<String, StripeWritable> result = new TreeMap<>();
         for (String line : Files.readAllLines(input, StandardCharsets.UTF_8)) {
@@ -55,7 +55,7 @@ class StripesCountStepTest {
     }
 
         /** Reads the SequenceFile(s) that step 1 wrote: word pair -> stripe as text. */
-    private static Map<String, String> readStep1Output(Configuration conf, Path dir) throws IOException {
+    static Map<String, String> readStep1Output(Configuration conf, Path dir) throws IOException {
         Map<String, String> result = new TreeMap<>();
         List<Path> parts;
         try (Stream<Path> files = Files.list(dir)) {

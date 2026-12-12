@@ -54,7 +54,13 @@ public class StripesDriver extends Configured implements Tool {
         JobSetup.setCorpusN(conf, n);
         System.out.println("[" + IMPLEMENTATION + "] N = " + n);
 
-        // TODO(Partner B): steps 2-4 (r-statistics, probability, sort)
+        // Step 2: r statistics
+        Job rStatsJob = StripesRStatsStep.createJob(conf, params);
+        if (!StepRunner.run(rStatsJob, StripesRStatsStep.NAME, params.layout().statsDir())) {
+            return 1;
+        }
+
+        // TODO(Partner B): steps 3-4 (probability, sort)
         return 0;
     }
 }
