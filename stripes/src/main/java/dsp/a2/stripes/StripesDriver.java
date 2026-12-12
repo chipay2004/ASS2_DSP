@@ -60,7 +60,12 @@ public class StripesDriver extends Configured implements Tool {
             return 1;
         }
 
-        // TODO(Partner B): steps 3-4 (probability, sort)
+                Job probJob = StripesProbStep.createJob(conf, params);
+        if (!StepRunner.run(probJob, StripesProbStep.NAME, params.layout().statsDir())) {
+            return 1;
+        }
+
+        // TODO: step 4 (sort)
         return 0;
     }
 }
