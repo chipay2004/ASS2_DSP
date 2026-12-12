@@ -65,7 +65,10 @@ public class StripesDriver extends Configured implements Tool {
             return 1;
         }
 
-        // TODO: step 4 (sort)
+        Job sortJob = StripesSortStep.createJob(conf, params);
+        if (!StepRunner.run(sortJob, StripesSortStep.NAME, params.layout().statsDir())) {
+            return 1;
+        }
         return 0;
     }
 }
