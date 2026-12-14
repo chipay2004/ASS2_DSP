@@ -22,8 +22,8 @@ import org.apache.hadoop.util.ToolRunner;
  * <p>Steps:
  * <ol>
  *   <li>{@link PairsCountStep} – r0 and r1 for every trigram; N from the counters.</li>
- *   <li>TODO: per-group statistics N_r and T_r.</li>
- *   <li>TODO: join every trigram with the statistics of its groups (secondary sort, no memory).</li>
+ *   <li>{@link PairsGroupStatsStep} – N_r and T_r for every group (part, r).</li>
+ *   <li>{@link PairsJoinStep} – every trigram gets the statistics of its two groups (secondary sort, no memory).</li>
  *   <li>TODO: probability.</li>
  *   <li>TODO: global sort into finalDir().</li>
  * </ol>
@@ -66,8 +66,12 @@ public class PairsDriver extends Configured implements Tool {
         if (!StepRunner.run(groups, PairsGroupStatsStep.STEP_NAME, statsDir)) {
             return 1;
         }
-
+        //Step 3: join every trigram with the statistics of its two groups.
+        Job join = PairsJoinStep.create(conf, params);
+        if (!StepRunner.run(join, PairsJoinStep.STEP_NAME, statsDir)) {
+            return 1;
+        }
         throw new UnsupportedOperationException(
-                "Pairs steps 3-5 are not written yet - see docs/PAIRS_TASKS.md");
+                "Pairs steps 4-5 are not written yet - see docs/PAIRS_TASKS.md");
     }
 }
