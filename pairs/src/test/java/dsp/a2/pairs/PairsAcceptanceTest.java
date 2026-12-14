@@ -6,7 +6,6 @@ import dsp.a2.common.hadoop.TextToSequenceFile;
 import dsp.a2.common.tools.CompareOutputs;
 import dsp.a2.common.tools.OutputFiles;
 import org.apache.hadoop.util.ToolRunner;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
@@ -25,9 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * data/test-input.txt and checks the final output against data/expected/test-input.expected.tsv, which
  * was produced by the shared in-memory reference estimator. It also checks that statistics were written.
  *
- * <p>Remove the {@code @Disabled} annotation once PairsDriver is implemented (docs/PAIRS_TASKS.md).
  */
-@Disabled("Enable when PairsDriver is implemented - see docs/PAIRS_TASKS.md")
 class PairsAcceptanceTest {
 
     private static Path repoRoot() {

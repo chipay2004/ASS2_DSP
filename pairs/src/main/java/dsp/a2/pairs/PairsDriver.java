@@ -25,7 +25,7 @@ import org.apache.hadoop.util.ToolRunner;
  *   <li>{@link PairsGroupStatsStep} – N_r and T_r for every group (part, r).</li>
  *   <li>{@link PairsJoinStep} – every trigram gets the statistics of its two groups (secondary sort, no memory).</li>
  *   <li>{@link PairsProbabilityStep} – the Deleted Estimation probability of every trigram (uses N).</li>
- *   <li>TODO: global sort into finalDir().</li>
+ *   <li>{@link PairsSortStep} – global sort into finalDir(), in the contract output format.</li>
  * </ol>
  * See docs/PAIRS_TASKS.md and docs/SHARED_CONTRACT.md.
  */
@@ -77,7 +77,12 @@ public class PairsDriver extends Configured implements Tool {
             return 1;
         }
 
-        throw new UnsupportedOperationException(
-                "Pairs step 5 is not written yet - see docs/PAIRS_TASKS.md");
+        // Step 5: global sort into <outputBase>/final, in the contract output format.
+        Job sort = PairsSortStep.create(conf, params);
+        if (!StepRunner.run(sort, PairsSortStep.STEP_NAME, statsDir)) {
+            return 1;
+        }
+        System.out.println("[" + IMPLEMENTATION + "] done: " + PairsSortStep.outputDir(params));
+        return 0;
     }
 }
