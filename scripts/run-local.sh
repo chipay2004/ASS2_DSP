@@ -14,7 +14,8 @@ jar="$REPO_ROOT/$impl/target/$impl-job.jar"
 mode=$([[ "$la" == "true" ]] && echo la || echo nola)
 out="$REPO_ROOT/local-runs/$impl-$mode-$(date +%Y%m%d-%H%M%S)"
 mkdir -p "$REPO_ROOT/local-runs"
-hadoop jar "$jar" -D mapreduce.framework.name=local -D fs.defaultFS=file:/// \
+main_class=$([[ "$impl" == "pairs" ]] && echo dsp.a2.pairs.PairsDriver || echo dsp.a2.stripes.StripesDriver)
+hadoop jar "$jar" "$main_class" -D mapreduce.framework.name=local -D fs.defaultFS=file:/// \
   "$input" "$out" --local-aggregation "$la" --input-format text --reducers 2
 echo "Output: $out/final   Statistics: $out/_stats"
 if [[ "$input" == "$REPO_ROOT/data/test-input.txt" ]]; then
