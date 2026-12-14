@@ -61,8 +61,13 @@ public class PairsDriver extends Configured implements Tool {
         JobSetup.setCorpusN(conf, n);
         System.out.println("[" + IMPLEMENTATION + "] N = " + n);
 
-        // TODO steps 2-5 (docs/PAIRS_TASKS.md).
+        // Step 2: N_r and T_r for every group (part, r).
+        Job groups = PairsGroupStatsStep.create(conf, params);
+        if (!StepRunner.run(groups, PairsGroupStatsStep.STEP_NAME, statsDir)) {
+            return 1;
+        }
+
         throw new UnsupportedOperationException(
-                "Pairs steps 2-5 are not written yet - see docs/PAIRS_TASKS.md");
+                "Pairs steps 3-5 are not written yet - see docs/PAIRS_TASKS.md");
     }
 }
