@@ -85,7 +85,7 @@ scripts/make-expected.sh
 Driver command line (identical for both implementations):
 
 ```text
-hadoop jar <impl>-job.jar <input> <outputBase> --local-aggregation true|false
+hadoop jar <impl>-job.jar <main-class> <input> <outputBase> --local-aggregation true|false
            [--input-format sequence|text] [--reducers N] [--stopwords PATH]
 ```
 
