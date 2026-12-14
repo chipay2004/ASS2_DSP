@@ -1,24 +1,33 @@
 package dsp.a2.pairs;
 
 import dsp.a2.common.RunParameters;
+import dsp.a2.common.hadoop.CommonCounters;
 import dsp.a2.common.hadoop.JobSetup;
+import dsp.a2.common.hadoop.StepRunner;
 import org.apache.hadoop.conf.Configuration;
 import org.apache.hadoop.conf.Configured;
+import org.apache.hadoop.mapreduce.Job;
 import org.apache.hadoop.util.Tool;
 import org.apache.hadoop.util.ToolRunner;
 
 /**
- * Entry point of the PAIRS implementation (Partner A). SKELETON ONLY – the algorithm is not implemented.
+ * Entry point of the PAIRS implementation (Partner A). Runs the MapReduce steps one after the other.
  *
  * <p>Command line (shared contract, see {@link RunParameters}):
  * <pre>
- *   hadoop jar pairs-job.jar [-D key=value ...] &lt;input&gt; &lt;outputBase&gt; --local-aggregation true|false
- *          [--input-format sequence|text] [--reducers N] [--stopwords PATH]
+ *   hadoop jar pairs-job.jar dsp.a2.pairs.PairsDriver [-D key=value ...] &lt;input&gt; &lt;outputBase&gt;
+ *          --local-aggregation true|false [--input-format sequence|text] [--reducers N] [--stopwords PATH]
  * </pre>
- * The final knowledge base must be written to {@code new OutputLayout(outputBase).finalDir()} and each
- * step's statistics through {@code StepRunner.run(job, stepName, layout.statsDir())}.
  *
- * <p>See docs/PAIRS_TASKS.md for the work plan and docs/SHARED_CONTRACT.md for the rules.
+ * <p>Steps:
+ * <ol>
+ *   <li>{@link PairsCountStep} – r0 and r1 for every trigram; N from the counters.</li>
+ *   <li>TODO: per-group statistics N_r and T_r.</li>
+ *   <li>TODO: join every trigram with the statistics of its groups (secondary sort, no memory).</li>
+ *   <li>TODO: probability.</li>
+ *   <li>TODO: global sort into finalDir().</li>
+ * </ol>
+ * See docs/PAIRS_TASKS.md and docs/SHARED_CONTRACT.md.
  */
 public class PairsDriver extends Configured implements Tool {
 
@@ -41,13 +50,19 @@ public class PairsDriver extends Configured implements Tool {
         Configuration conf = getConf();
         JobSetup.apply(conf, params, IMPLEMENTATION);
         System.out.println("[" + IMPLEMENTATION + "] " + params);
+        String statsDir = params.layout().statsDir();
 
-        // TODO(Partner A): build and run the Pairs MapReduce steps here (docs/PAIRS_TASKS.md):
-        //   step 1 reads the corpus: JobSetup.configureCorpusInput(job, params) + CorpusFilter + CommonCounters
-        //   N = CommonCounters.value(job1.getCounters(), CommonCounters.N_INSTANCES); JobSetup.setCorpusN(conf, N)
-        //   every step: StepRunner.run(job, "stepK-name", params.layout().statsDir())
-        //   last step writes params.layout().finalDir() in the contract output format, globally sorted.
+        // Step 1: count r0 / r1 per trigram, and N.
+        Job count = PairsCountStep.create(conf, params);
+        if (!StepRunner.run(count, PairsCountStep.STEP_NAME, statsDir)) {
+            return 1;
+        }
+        long n = CommonCounters.value(count.getCounters(), CommonCounters.N_INSTANCES);
+        JobSetup.setCorpusN(conf, n);
+        System.out.println("[" + IMPLEMENTATION + "] N = " + n);
+
+        // TODO steps 2-5 (docs/PAIRS_TASKS.md).
         throw new UnsupportedOperationException(
-                "The Pairs implementation is not written yet - see docs/PAIRS_TASKS.md");
+                "Pairs steps 2-5 are not written yet - see docs/PAIRS_TASKS.md");
     }
 }
