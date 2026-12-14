@@ -100,7 +100,7 @@ scripts/launch-emr.sh pairs $RUN true                       # DRY RUN: prints th
 scripts/launch-emr.sh pairs $RUN true --submit              # starts the cluster (costs money)
 scripts/fetch-results.sh pairs $RUN                         # downloads _stats/ (add --final for the output)
 scripts/stats-table.sh results/pairs/$RUN/_stats            # Markdown table for the report
-scripts/top5.sh results/pairs/$RUN/final "new york"         # analysis helper
+grep -m5 "^New York " results/pairs/$RUN/final/part-r-00000     # analysis (top5.sh is for small files only)
 ```
 
 Cheap smoke test first: `scripts/upload-test-input.sh`, then launch with
@@ -137,6 +137,25 @@ Local aggregation: "on" runs the merge class as a combiner. "off" runs no combin
 
 Differences from the suggested setup: Hadoop 3.4.1 on EMR 7.12.0 with m5.xlarge instead of Hadoop 2.6.0 and
 m4.large. The job jar has no `Main-Class` because the launcher passes the main class itself.
+
+## Results (Stripes)
+
+Full-corpus runs on EMR (emr-7.12.0, 3 × m5.xlarge, `--reducers 8`, jar built from commit `2c9748a`):
+
+| Run | Local aggregation | Output |
+|---|---|---|
+| `20261214-1420-la-full` | on | `s3://dsp2-amit8f-stripes/stripes/20261214-1420-la-full/output/final` |
+| `20261214-1710-nola-full` | off | `s3://dsp2-amit8f-stripes/stripes/20261214-1710-nola-full/output/final` |
+
+The final output is one text file, `part-r-00000` (about 1.1 GB, 34,818,404 lines). Each line is
+`w1 w2 w3 <TAB> probability`, sorted by `w1 w2` ascending and by probability descending. The two runs must give
+identical files (compare with `scripts/final-checksum.sh`).
+
+The reports are `reports/stripes-statistics.md` (records, bytes and keys sent to the reducers per step, with and
+without local aggregation) and `reports/stripes-analysis.md` (ten word pairs, top-5 next words, judgment).
+
+To read the output of a pair, use the sorted order directly (`scripts/top5.sh` is meant for small files only):
+`grep -m5 "^Los Angeles " part-r-00000`.
 
 ## Documentation
 
