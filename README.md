@@ -4,9 +4,9 @@ Two MapReduce implementations – **Pairs** and **Stripes** – that compute, fo
 Google Books English 3-gram corpus, its Deleted Estimation probability, sorted by `w1 w2` ascending and by
 probability descending.
 
-> **Status: shared infrastructure only.** The Pairs and Stripes algorithms are not implemented yet
-> (see `docs/PAIRS_TASKS.md`, `docs/STRIPES_TASKS.md`). The final README (names, IDs, run instructions,
-> MapReduce steps, S3 output link) is completed at the end – `docs/STRIPES_TASKS.md` §8.
+> **Status:** the Stripes implementation is complete and tested (see "Stripes: implementation notes" below).
+> The Pairs implementation is added by Partner A (see `docs/PAIRS_TASKS.md`). Results of the full runs:
+> see "Results" at the end.
 
 | | Name | Username | ID |
 |---|---|---|---|
@@ -26,7 +26,7 @@ assignment2/
 │       ├── hadoop/   JobSetup, CommonCounters, StepRunner, JobStats, OutputSortKey, LocalHadoop, TextToSequenceFile
 │       └── tools/    ReferenceEstimator, CompareOutputs, TopCompletions, StatsTable, OutputFiles
 ├── pairs/                   Partner A – PairsDriver (skeleton) + acceptance test (disabled until implemented)
-├── stripes/                 Partner B – StripesDriver (skeleton) + acceptance test (disabled until implemented)
+├── stripes/                 Partner B – Stripes implementation (4 steps) + acceptance test
 ├── emr-launcher/            submits one EMR run (dry-run by default); depends only on the AWS SDK
 ├── config/                  emr.properties.example (copy to emr.properties – git-ignored)
 ├── data/                    stopwords.txt, test-input.txt, expected/test-input.expected.tsv
@@ -66,14 +66,14 @@ Artifacts: `common/target/common.jar`, `pairs/target/pairs-job.jar`, `stripes/ta
 Tests:
 - `common`: unit tests for parsing, stop words, splitting, the formula (including the assignment's example),
   output format/order, run parameters, statistics, tools, and a real LocalJobRunner job over text and SequenceFile input.
-- `pairs` / `stripes`: command-line and module-independence tests now; `*AcceptanceTest` (disabled until the
-  algorithm exists) runs the driver on `data/test-input.txt` and compares with the expected output.
+- `pairs` / `stripes`: command-line and module-independence tests; `*AcceptanceTest` runs the driver on
+  `data/test-input.txt` and compares with the expected output (for Stripes, with and without local aggregation).
 
 ## Running locally
 
 ```bash
-# In-process (no Hadoop installation): remove @Disabled from PairsAcceptanceTest / StripesAcceptanceTest, then
-scripts/build.sh pairs
+# In-process (no Hadoop installation): the acceptance tests run the whole job on the test input
+scripts/build.sh stripes
 
 # With a local Hadoop installation:
 scripts/run-local.sh pairs true            # output in local-runs/, compared with the expected output
@@ -108,6 +108,35 @@ Cheap smoke test first: `scripts/upload-test-input.sh`, then launch with
 
 S3 layout per run: `s3://<bucket>/<impl>/<runId>/{jar,output/{final,_stats,step*},logs}`. The cluster
 terminates by itself after its single step. Always check the EMR console afterwards and delete intermediate data.
+
+## Stripes: implementation notes
+
+`StripesDriver` runs four MapReduce jobs in a row. Each trigram has two counts: `c0` (its count in part 0 of the
+corpus) and `c1` (its count in part 1). A trigram goes to part 0 or 1 by a hash of "w1 w2 w3" and its year, so the
+split is deterministic. A line is dropped before any counting if any of its three words is a stop word.
+
+1. **Count** (`StripesCountStep`). The mapper emits the key `w1 w2` with a stripe `{w3 -> (c0, c1)}`, where the
+   match count is added to the cell of the trigram's part. It also counts the kept trigrams in the counter
+   `N_INSTANCES`, which becomes N in the formula. The reducer merges the stripes of one `w1 w2` by adding cells.
+   With local aggregation on, the same reducer class also runs as a combiner.
+2. **R-statistics** (`StripesRStatsStep`). For each stripe the mapper builds two small tables, one per part. In the
+   table of a part, row r holds N_r (how many trigrams have count r in that part) and T_r (their total count in
+   the other part). A trigram missing from one part has count 0 there, so it also counts in row 0 of that part's
+   table. The tables go out under the keys "0" and "1", and a single reducer merges them.
+3. **Probability** (`StripesProbStep`, map-only). `setup` loads both r-tables from Step 2 into memory (a map-side
+   join). For each trigram the mapper looks up its rows with r0 = c0 and r1 = c1 and writes the Deleted Estimation
+   probability (T_r0^01 + T_r1^10) / (N * (N_r0^0 + N_r1^1)).
+4. **Sort** (`StripesSortStep`). The key contains w1, w2, w3 and the probability, and its sort order is w1 w2
+   ascending, then probability descending. One reducer writes the lines `w1 w2 w3 <TAB> probability`.
+
+Memory assumptions: the Step 1 reducer holds one stripe (the distinct followers of one `w1 w2`, about 40 bytes per
+follower). Steps 2 and 3 hold the r-tables, which have one row per distinct count r (far fewer rows than trigrams).
+Nowhere do we keep a table from r to a list of trigrams. Step 4 keeps nothing in memory.
+
+Local aggregation: "on" runs the merge class as a combiner. "off" runs no combiner at all.
+
+Differences from the suggested setup: Hadoop 3.4.1 on EMR 7.12.0 with m5.xlarge instead of Hadoop 2.6.0 and
+m4.large. The job jar has no `Main-Class` because the launcher passes the main class itself.
 
 ## Documentation
 
