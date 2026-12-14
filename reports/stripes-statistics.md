@@ -7,26 +7,27 @@
 
 | | With local aggregation | Without local aggregation |
 |---|---|---|
-| Run id | TODO (e.g. 20261201-1830-la-full) | TODO (…-nola-full) |
-| S3 output | `s3://TODO/stripes/<runId>/output/final` | `s3://TODO/stripes/<runId>/output/final` |
-| Git commit of the jar | TODO | TODO |
-| common tag | TODO (common-v1) | TODO |
-| EMR release / instances | TODO (emr-7.12.0, 3 × m5.xlarge) | TODO |
-| `--reducers` | TODO | TODO |
-| Stop-word list | `data/stopwords.txt` @ TODO commit | same |
-| Total wall time | TODO | TODO |
+| Run id | 20261214-1420-la-full | 20261214-1710-nola-full |
+| S3 output | `s3://dsp2-amit8f-stripes/stripes/20261214-1420-la-full/output/final` | `s3://dsp2-amit8f-stripes/stripes/20261214-1710-nola-full/output/final` |
+| Git commit of the jar | 2c9748a | 2c9748a |
+| EMR release / instances | emr-7.12.0, 3 × m5.xlarge (1 master + 2 core) | emr-7.12.0, 3 × m5.xlarge |
+| `--reducers` | 8 | 8 |
+| Stop-word list | `data/stopwords.txt` @ 874f0fe (official 318-word list) | same |
+| Total wall time | 4 h 44 min of job time (4 h 31 min in step 1), about 4 h 50 min with cluster start | TODO |
 
 ## 2. Input filtering (step 1 counters – must be identical in all four runs, Pairs and Stripes)
 
 | Counter (`CommonCounters`) | Value |
 |---|---|
-| INPUT_LINES | TODO |
-| MALFORMED | TODO |
-| WRONG_ARITY | TODO |
-| STOP_WORD_FILTERED | TODO |
-| KEPT_ROWS (part 0 / part 1) | TODO (TODO / TODO) |
-| **N = N_INSTANCES** (part 0 / part 1) | TODO (TODO / TODO) |
-| Output trigrams (final step `reduce_output_records`) | TODO |
+| INPUT_LINES | 12,368,376,963 |
+| MALFORMED | 0 |
+| WRONG_ARITY | 1,868,195,127 |
+| STOP_WORD_FILTERED | 8,870,966,562 |
+| KEPT_ROWS (part 0 / part 1) | 1,629,215,274 (814,609,583 / 814,605,691) |
+| **N = N_INSTANCES** (part 0 / part 1) | 13,418,288,682 (6,711,044,676 / 6,707,244,006) |
+| Output trigrams (final step `reduce_output_records`) | 34,818,404 |
+
+Check: KEPT_ROWS + STOP_WORD_FILTERED + WRONG_ARITY + MALFORMED = INPUT_LINES.
 
 ## 3. Mapper → reducer traffic per step
 
@@ -36,7 +37,12 @@ Required by the assignment: **records sent from mappers to reducers** (`reduce_i
 
 ### 3.1 With local aggregation
 
-TODO: paste `scripts/stats-table.sh results/stripes/<la-run>/_stats`
+| Impl | Step | Local agg. | OK | Time (s) | Map output records (before agg.) | Map output bytes (before agg.) | Combine output records | **Records sent to reducers** | **Size sent (bytes)** | **Distinct keys** |
+|---|---|---|---|---|---|---|---|---|---|---|
+| stripes | step1-count | true | true | 16265.5 | 1629215274 | 30848519641 | 25715623 | 25715623 | 671645800 | 9962078 |
+| stripes | step2-rstats | true | true | 61.6 | 19924156 | 345321422 | 16 | 16 | 2111415 | 2 |
+| stripes | step3-prob | true | true | 63.8 | 34818404 | 0 | 0 | 0 | 0 | 0 |
+| stripes | step4-sort | true | true | 626.1 | 34818404 | 855676410 | 0 | 34818404 | 925313338 | 34818404 |
 
 ### 3.2 Without local aggregation
 
@@ -46,7 +52,7 @@ TODO: paste `scripts/stats-table.sh results/stripes/<nola-run>/_stats`
 
 | | Records sent | Bytes sent | Distinct keys | Time |
 |---|---|---|---|---|
-| With local aggregation | TODO | TODO | TODO | TODO |
+| With local aggregation | 60,534,043 | 1,599,070,553 | 44,780,484 | 17,017 s (4 h 44 min) |
 | Without local aggregation | TODO | TODO | TODO | TODO |
 | Reduction by local aggregation | TODO % | TODO % | – | TODO % |
 
