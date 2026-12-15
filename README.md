@@ -4,14 +4,14 @@ Two MapReduce implementations – **Pairs** and **Stripes** – that compute, fo
 Google Books English 3-gram corpus, its Deleted Estimation probability, sorted by `w1 w2` ascending and by
 probability descending.
 
-> **Status:** the Stripes implementation is complete and tested (see "Stripes: implementation notes" below).
-> The Pairs implementation is added by Partner A (see `docs/PAIRS_TASKS.md`). Results of the full runs:
+> **Status:** both implementations are complete and tested (see "Pairs: implementation notes" and
+> "Stripes: implementation notes" below). Their final outputs are byte-identical. Results of the full runs:
 > see "Results" at the end.
 
 | | Name | Username | ID |
 |---|---|---|---|
-| Partner A (Pairs) | TODO | TODO | TODO |
-| Partner B (Stripes) | TODO | TODO | TODO |
+| Partner A  | Yanir Davidov | yanird | 325913721 |
+| Partner B  | Amit Frenkel | frenkam | 212757991 |
 
 ## Repository layout
 
@@ -25,7 +25,7 @@ assignment2/
 │       ├── OutputLine, OutputLayout, RunParameters, ConfigKeys                  shared formats / contract
 │       ├── hadoop/   JobSetup, CommonCounters, StepRunner, JobStats, OutputSortKey, LocalHadoop, TextToSequenceFile
 │       └── tools/    ReferenceEstimator, CompareOutputs, TopCompletions, StatsTable, OutputFiles
-├── pairs/                   Partner A – PairsDriver (skeleton) + acceptance test (disabled until implemented)
+├── pairs/                   Partner A – Pairs implementation (5 MapReduce steps) + tests
 ├── stripes/                 Partner B – Stripes implementation (4 steps) + acceptance test
 ├── emr-launcher/            submits one EMR run (dry-run by default); depends only on the AWS SDK
 ├── config/                  emr.properties.example (copy to emr.properties – git-ignored)
@@ -109,6 +109,38 @@ Cheap smoke test first: `scripts/upload-test-input.sh`, then launch with
 S3 layout per run: `s3://<bucket>/<impl>/<runId>/{jar,output/{final,_stats,step*},logs}`. The cluster
 terminates by itself after its single step. Always check the EMR console afterwards and delete intermediate data.
 
+## Pairs: implementation notes
+
+`PairsDriver` runs five MapReduce jobs in a row. The keys are single trigrams or single groups, never stripes, and
+no table is kept in memory: Pairs makes no memory assumption at all. Every job is described in the Javadoc of its
+`Pairs*Step` class; lines between steps are plain text, so every intermediate result can be read with `cat`.
+
+1. **Count** (`PairsCountStep`). The mapper filters each corpus line with the shared `CorpusFilter` (stop words,
+   malformed lines, non-trigrams), updates the counters (N = `N_INSTANCES`) and emits the key `w1 w2 w3` with
+   `PartCounts(c, 0)` or `PartCounts(0, c)` according to the line's part. The reducer adds them up and writes
+   `w1 w2 w3 <TAB> r0 <TAB> r1`. The driver reads N from the counter and passes it to step 4 in the configuration.
+2. **Group statistics** (`PairsGroupStatsStep`). For every trigram the mapper emits two records: key `0 <TAB> r0`
+   with value `(1, r1)`, and key `1 <TAB> r1` with value `(1, r0)`. The reducer adds them, giving for every group
+   (part, r) the line `part <TAB> r <TAB> N_r <TAB> T_r`.
+3. **Join** (`PairsJoinStep`). Every trigram must get N_r and T_r of its two groups without holding the group table
+   in memory, so this is a reduce-side join with secondary sort. The key is `JoinKey(part, r, tag)`; one mapper
+   reads the group statistics of step 2 (tag 0), the other reads the trigrams of step 1 (tag 1, two records per
+   trigram). Keys sort by part, r, tag, so the statistics come first; `JoinPartitioner` and
+   `JoinGroupingComparator` look only at (part, r), so one `reduce()` call gets a whole group. The reducer keeps the
+   two numbers of the group and writes `w1 w2 w3 <TAB> part <TAB> N_r <TAB> T_r` for every trigram.
+4. **Probability** (`PairsProbabilityStep`). The mapper uses the trigram as key, so its two lines (part 0 and part
+   1) meet in one `reduce()` call. The reducer computes `DeletedEstimation.probability(N_r0^0, N_r1^1, T_r0^01,
+   T_r1^10, N)`.
+5. **Sort** (`PairsSortStep`). The key is `OutputSortKey` (w1, w2 ascending, then probability descending, then w3),
+   so Hadoop sorts. `FirstLetterPartitioner` sends keys to reducers by ranges of the first letter of w1, so the part
+   files are in global order. The reducer writes `w1 w2 w3 <TAB> probability` into `final/`.
+
+Memory assumptions: none. Each mapper and reducer keeps O(1) state: the stop-word list, N, and at most the two
+numbers of the current group or trigram. Values are always streamed, never collected.
+
+Local aggregation: "on" uses the reducer of steps 1 and 2 as a combiner (addition is associative and commutative).
+"off" runs no combiner. Steps 3 to 5 cannot be aggregated locally (a join, a per-trigram formula and a sort).
+
 ## Stripes: implementation notes
 
 `StripesDriver` runs four MapReduce jobs in a row. Each trigram has two counts: `c0` (its count in part 0 of the
@@ -156,6 +188,25 @@ without local aggregation) and `reports/stripes-analysis.md` (ten word pairs, to
 
 To read the output of a pair, use the sorted order directly (`scripts/top5.sh` is meant for small files only):
 `grep -m5 "^Los Angeles " part-r-00000`.
+
+## Results (Pairs)
+
+Full-corpus runs on EMR (emr-7.12.0, 3 × m5.xlarge, `--reducers 8`, jar built from commit `37d57d4`):
+
+| Run | Local aggregation | Output |
+|---|---|---|
+| `20261215-1500-la-full` | on | `s3://dsp-a2-yanir/pairs/20261215-1500-la-full/output/final` |
+| `20261215-1505-nola-full` | off | `s3://dsp-a2-yanir/pairs/20261215-1505-nola-full/output/final` |
+
+The output has 8 part files (`part-r-00000` … `part-r-00007`), 34,818,404 lines in total, globally sorted: reading
+the files in name order gives the sorted list. Concatenated, the outputs of both Pairs runs are byte-identical to
+each other and to both Stripes outputs (SHA-256 `a5e9b2f3074f0d9ab8f4c6aaaa687a93396274eee9ffafef4f586c812b728a96`
+for all four runs), so local aggregation does not change the result and the Stripes download links above give the
+same knowledge base. All step-1 counters (N = 13,418,288,682 trigram instances) are equal in the four runs.
+
+The reports are `reports/pairs-statistics.md` (records, bytes and keys sent to the reducers per step, with and
+without local aggregation, memory assumptions) and `reports/pairs-analysis.md` (five word pairs, top-5 next words,
+judgment).
 
 ## Documentation
 
