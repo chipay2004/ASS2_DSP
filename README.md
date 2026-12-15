@@ -184,7 +184,7 @@ The final output is one text file, `part-r-00000` (about 1.1 GB, 34,818,404 line
 `w1 w2 w3 <TAB> probability`, sorted by `w1 w2` ascending and by probability descending. The two runs give byte-identical files (checked with `cmp`), so local aggregation does not change the result.
 
 The reports are `reports/stripes-statistics.md` (records, bytes and keys sent to the reducers per step, with and
-without local aggregation) and `reports/stripes-analysis.md` (ten word pairs, top-5 next words, judgment).
+without local aggregation) and `reports/stripes-analysis.md` (five word pairs, 6 to 10, top-5 next words, judgment).
 
 To read the output of a pair, use the sorted order directly (`scripts/top5.sh` is meant for small files only):
 `grep -m5 "^Los Angeles " part-r-00000`.
@@ -207,6 +207,9 @@ same knowledge base. All step-1 counters (N = 13,418,288,682 trigram instances) 
 The reports are `reports/pairs-statistics.md` (records, bytes and keys sent to the reducers per step, with and
 without local aggregation, memory assumptions) and `reports/pairs-analysis.md` (five word pairs, top-5 next words,
 judgment).
+
+The merged reports for both implementations are `reports/statistics.md` (all four runs, Pairs against Stripes,
+memory assumptions, discussion, correctness check) and `reports/analysis.md` (all ten word pairs).
 
 ## Documentation
 
