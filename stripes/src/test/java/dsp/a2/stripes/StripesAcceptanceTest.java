@@ -6,7 +6,6 @@ import dsp.a2.common.hadoop.TextToSequenceFile;
 import dsp.a2.common.tools.CompareOutputs;
 import dsp.a2.common.tools.OutputFiles;
 import org.apache.hadoop.util.ToolRunner;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
@@ -27,7 +26,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>Remove the {@code @Disabled} annotation once StripesDriver is implemented (docs/STRIPES_TASKS.md).
  */
-@Disabled("Enable when StripesDriver is implemented - see docs/STRIPES_TASKS.md")
 class StripesAcceptanceTest {
 
     private static Path repoRoot() {

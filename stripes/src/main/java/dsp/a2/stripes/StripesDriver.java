@@ -1,5 +1,8 @@
 package dsp.a2.stripes;
 
+import dsp.a2.common.hadoop.CommonCounters;
+import dsp.a2.common.hadoop.StepRunner;
+import org.apache.hadoop.mapreduce.Job;
 import dsp.a2.common.RunParameters;
 import dsp.a2.common.hadoop.JobSetup;
 import org.apache.hadoop.conf.Configuration;
@@ -42,12 +45,30 @@ public class StripesDriver extends Configured implements Tool {
         JobSetup.apply(conf, params, IMPLEMENTATION);
         System.out.println("[" + IMPLEMENTATION + "] " + params);
 
-        // TODO(Partner B): build and run the Stripes MapReduce steps here (docs/STRIPES_TASKS.md):
-        //   step 1 reads the corpus: JobSetup.configureCorpusInput(job, params) + CorpusFilter + CommonCounters
-        //   N = CommonCounters.value(job1.getCounters(), CommonCounters.N_INSTANCES); JobSetup.setCorpusN(conf, N)
-        //   every step: StepRunner.run(job, "stepK-name", params.layout().statsDir())
-        //   last step writes params.layout().finalDir() in the contract output format, globally sorted.
-        throw new UnsupportedOperationException(
-                "The Stripes implementation is not written yet - see docs/STRIPES_TASKS.md");
+         // Step 1: count
+        Job countJob = StripesCountStep.createJob(conf, params);
+        if (!StepRunner.run(countJob, StripesCountStep.NAME, params.layout().statsDir())) {
+            return 1;
+        }
+        long n = CommonCounters.value(countJob.getCounters(), CommonCounters.N_INSTANCES);
+        JobSetup.setCorpusN(conf, n);
+        System.out.println("[" + IMPLEMENTATION + "] N = " + n);
+
+        // Step 2: r statistics
+        Job rStatsJob = StripesRStatsStep.createJob(conf, params);
+        if (!StepRunner.run(rStatsJob, StripesRStatsStep.NAME, params.layout().statsDir())) {
+            return 1;
+        }
+
+                Job probJob = StripesProbStep.createJob(conf, params);
+        if (!StepRunner.run(probJob, StripesProbStep.NAME, params.layout().statsDir())) {
+            return 1;
+        }
+
+        Job sortJob = StripesSortStep.createJob(conf, params);
+        if (!StepRunner.run(sortJob, StripesSortStep.NAME, params.layout().statsDir())) {
+            return 1;
+        }
+        return 0;
     }
 }
