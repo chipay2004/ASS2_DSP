@@ -144,12 +144,12 @@ Full-corpus runs on EMR (emr-7.12.0, 3 × m5.xlarge, `--reducers 8`, jar built f
 
 | Run | Local aggregation | Output |
 |---|---|---|
-| `20261214-1420-la-full` | on | `s3://dsp2-amit8f-stripes/stripes/20261214-1420-la-full/output/final` |
-| `20261214-1710-nola-full` | off | `s3://dsp2-amit8f-stripes/stripes/20261214-1710-nola-full/output/final` |
+| `20261214-1420-la-full` | on | `s3://dsp2-amit8f-stripes/stripes/20261214-1420-la-full/output/final` ([download](https://dsp2-amit8f-stripes.s3.amazonaws.com/stripes/20261214-1420-la-full/output/final/part-r-00000)) |
+| `20261214-1710-nola-full` | off | `s3://dsp2-amit8f-stripes/stripes/20261214-1710-nola-full/output/final` ([download](https://dsp2-amit8f-stripes.s3.amazonaws.com/stripes/20261214-1710-nola-full/output/final/part-r-00000)) |
+The two `final` folders are publicly readable (about 1.1 GB each); the rest of the bucket is private.
 
 The final output is one text file, `part-r-00000` (about 1.1 GB, 34,818,404 lines). Each line is
-`w1 w2 w3 <TAB> probability`, sorted by `w1 w2` ascending and by probability descending. The two runs must give
-identical files (compare with `scripts/final-checksum.sh`).
+`w1 w2 w3 <TAB> probability`, sorted by `w1 w2` ascending and by probability descending. The two runs give byte-identical files (checked with `cmp`), so local aggregation does not change the result.
 
 The reports are `reports/stripes-statistics.md` (records, bytes and keys sent to the reducers per step, with and
 without local aggregation) and `reports/stripes-analysis.md` (ten word pairs, top-5 next words, judgment).
